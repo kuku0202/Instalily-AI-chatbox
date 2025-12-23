@@ -1,70 +1,47 @@
-# Getting Started with Create React App
+# Instalily x PartSelect case study
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Focused chat agent that answers refrigerator + dishwasher part questions with a scoped, product-forward UI.
 
-## Available Scripts
+## Run locally (LLM-backed)
+```bash
+npm install
 
-In the project directory, you can run:
+# In one terminal: start the agent proxy (requires ANTHROPIC_API_KEY)
+ANTHROPIC_API_KEY=sk-... npm run agent
 
-### `npm start`
+# In another terminal: start the React client
+REACT_APP_AGENT_API=http://localhost:4000/api/chat npm start
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+The app runs at http://localhost:3000 and calls the proxy at http://localhost:4000/api/chat.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+### Optional: Pinecone + OpenAI retrieval
+Set these env vars before `npm run agent` to use a real vector index:
+- `PINECONE_API_KEY=...`
+- `PINECONE_INDEX=...` (pre-built index with PartSelect docs: metadata.title, metadata.content, metadata.partNumber)
+- `OPENAI_API_KEY=...` (for embeddings)
+If these are absent, the server falls back to local TF-IDF retrieval over the bundled catalog/troubleshooting files.
 
-### `npm test`
+## What’s included
+- Scope-locked chat experience: the agent only responds to refrigerator/dishwasher parts and steers back when off-topic.
+- Product cards in-line: part number, price, availability, install time, and symptom tags.
+- Quick actions: starter prompts, one-click follow-ups, install steps, and compatibility checks.
+- Guardrails + compatibility: regex detection for PS# part numbers and model numbers with explicit fit messaging.
+- Deterministic agent core: a lightweight catalog and troubleshooting brain that is easy to extend with real retrieval/LLM calls.
+- Cart + order stubs: add-to-cart and order-status endpoints/buttons wired to demo handlers.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Agent architecture (LLM-backed)
+- `server.js`: lightweight Node proxy hitting Anthropic (Claude 3.5) with grounding context from catalog/troubleshooting data; exposes POST `/api/chat`.
+- `server.js` retrieval: tf-idf cosine over catalog + troubleshooting to ground responses before calling the LLM; optionally Pinecone + OpenAI embeddings if env vars are set.
+- `server.js` cart/order: demo endpoints `/api/cart/add`, `/api/cart`, `/api/order-status`.
+- `src/api/api.js`: frontend client that calls the proxy; honors `REACT_APP_AGENT_API`.
+- `src/api/cart.js`: frontend helpers for cart and order status.
+- `src/data/catalog.js`: curated sample catalog (incl. PS11752778, WDT780SAEM1 fit list) with install steps, tools, symptoms.
+- `src/data/troubleshooting.js`: guided playbooks for common issues (ice maker not working, rack issues, frost build-up).
+- `src/api/agent.js`: legacy deterministic agent (kept for reference; now bypassed by the proxy call).
+- `src/components/ChatWindow.js`: chat UI, cards, quick replies, “thinking” state.
 
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+## Extending
+- Swap `getAIMessage` to call a backend endpoint that orchestrates an LLM + vector search over the full PartSelect catalog.
+- Expand `catalog.js` with real SKUs and images; keep the shape to preserve card rendering.
+- Add order operations (auth, order status, add-to-cart) by piping button actions to backend mutations.
